@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[test]"
+      - run: pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t fcicube:ci .
+      - name: smoke test the image (synthetic data, local store)
+        run: |
+          mkdir -p /tmp/w && chmod 777 /tmp/w
+          docker run --rm -v /tmp/w:/data fcicube:ci demo-data /data/raw --slots 3 --factor 16 --chunks 20
+          docker run --rm -v /tmp/w:/data fcicube:ci init -s /data/c.zarr --bbox=-12,34,32,60 --start 2026-06-20T10:00Z
+          docker run --rm -v /tmp/w:/data fcicube:ci ingest -s /data/c.zarr --local /data/raw --start 2026-06-20T10:00Z --end 2026-06-20T10:20Z
+          docker run --rm -v /tmp/w:/data fcicube:ci validate -s /data/c.zarr --deep
+      - name: compose file is valid
+        run: cp .env.example .env && docker compose config -q
+
+  notebook:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[notebook]"
+      - name: run the showcase on a synthetic demo cube
+        working-directory: notebooks
+        run: jupyter nbconvert --to notebook --execute showcase.ipynb --output /tmp/executed.ipynb --ExecutePreprocessor.timeout=900
+
+  build:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/

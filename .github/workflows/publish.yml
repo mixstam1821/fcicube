@@ -1,0 +1,39 @@
+# Publishes to PyPI when a GitHub release is published. Set up "trusted publishing" once on
+# pypi.org (project fcicube -> Publishing -> GitHub: mixstam1821/fcicube, workflow publish.yml,
+# environment pypi), then: bump __version__, tag, create the release.
+name: publish
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run build
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/fcicube:${{ github.event.release.tag_name }}
+            ghcr.io/${{ github.repository_owner }}/fcicube:latest

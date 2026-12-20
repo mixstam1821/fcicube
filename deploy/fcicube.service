@@ -1,0 +1,19 @@
+# systemd unit: the long-running watcher (alternative to cron).
+#   sudo cp deploy/fcicube.service /etc/systemd/system/ && sudo systemctl enable --now fcicube
+#   journalctl -u fcicube -f
+[Unit]
+Description=fcicube watcher (MTG FCI -> Zarr datacube)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=fcicube
+EnvironmentFile=/etc/fcicube.env
+ExecStart=/opt/fcicube/venv/bin/fcicube watch -c /opt/fcicube/cube.toml
+Restart=on-failure
+RestartSec=60
+KillSignal=SIGTERM
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

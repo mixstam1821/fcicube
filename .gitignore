@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+venv/
+.venv/
+.pytest_cache/
+data/
+demo/
+*.zarr/
+*.tif
+.env
+notebooks/demo/
+notebooks/showcase_out/
+.ipynb_checkpoints/

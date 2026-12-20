@@ -1,0 +1,65 @@
+# fcicube as a Kubernetes CronJob: one `watch --once` pass every 10 minutes.
+#   kubectl create secret generic fcicube-secrets \
+#     --from-literal=EUMETSAT_CONSUMER_KEY=... --from-literal=EUMETSAT_CONSUMER_SECRET=... \
+#     --from-literal=AWS_ACCESS_KEY_ID=... --from-literal=AWS_SECRET_ACCESS_KEY=...
+#   kubectl apply -f deploy/k8s/cronjob.yaml
+# The cube's writer lease (_fcicube/lock.json) keeps overlapping runs from writing at once;
+# concurrencyPolicy: Forbid stops Kubernetes from starting them in the first place.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fcicube-config
+data:
+  cube.toml: |
+    [cube]
+    store = "s3://my-bucket/fci/europe.zarr"
+    bbox = [-12.0, 34.0, 32.0, 60.0]
+    channels = ["vis_06", "vis_08", "nir_16", "ir_38", "wv_63", "ir_105", "ir_123"]
+    start = "2026-12-01T00:00:00Z"
+
+    [watch]
+    latency_minutes = 20
+    backfill_hours = 6
+    max_per_run = 6
+
+    [storage_options]
+    # AWS: credentials from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (or the pod's IAM role)
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fcicube-watch
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+          containers:
+            - name: fcicube
+              image: ghcr.io/mixstam1821/fcicube:0.1.0
+              args: ["watch", "-c", "/config/cube.toml", "--once"]
+              envFrom:
+                - secretRef:
+                    name: fcicube-secrets
+              resources:
+                requests: {cpu: "1", memory: 2Gi}
+                limits: {memory: 4Gi}
+              volumeMounts:
+                - {name: config, mountPath: /config}
+                - {name: cache, mountPath: /cache}
+          volumes:
+            - name: config
+              configMap: {name: fcicube-config}
+            - name: cache
+              emptyDir: {sizeLimit: 20Gi}

@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fcicube"
+dynamic = ["version"]
+description = "MTG FCI Level-1c satellite data into analysis-ready, cloud-optimized Zarr v3 datacubes (EUMETSAT Data Store -> S3/GCS/local), with scheduled ingest"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Michael Stamatis" }]
+requires-python = ">=3.11"
+keywords = ["eumetsat", "mtg", "fci", "meteosat", "zarr", "datacube", "cloud-optimized", "stac", "data-engineering"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: Atmospheric Science",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+dependencies = [
+    "numpy>=1.26",
+    "zarr>=3.1",
+    "xarray>=2025.1",
+    "h5py>=3.10",
+    "hdf5plugin>=4.4",     # FCIDECOMP (CharLS) filter of FCI L1c files
+    "fsspec>=2024.6",
+    "eumdac>=3.0",         # EUMETSAT Data Store client
+]
+
+[project.optional-dependencies]
+s3 = ["s3fs>=2024.6"]
+gcs = ["gcsfs>=2024.6"]
+cog = ["rasterio>=1.4"]
+all = ["s3fs>=2024.6", "gcsfs>=2024.6", "rasterio>=1.4", "pandas"]
+notebook = ["rasterio>=1.4", "matplotlib", "jupyter", "nbconvert", "ipykernel"]
+test = ["pytest", "rasterio>=1.4", "pyproj", "s3fs>=2024.6", "moto[server]>=5", "pandas"]
+
+[project.scripts]
+fcicube = "fcicube.cli:main"
+
+[project.urls]
+Repository = "https://github.com/mixstam1821/fcicube"
+
+[tool.hatch.version]
+path = "src/fcicube/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fcicube"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore:Consolidated metadata:UserWarning", "ignore:Object at _fcicube:UserWarning"]

@@ -1,0 +1,12 @@
+# A small cube on the local disk: Greece and the Aegean, all 16 channels.
+#   fcicube ingest -c examples/greece-local.toml --start now-3h
+#   fcicube watch  -c examples/greece-local.toml          # keeps it current
+
+[cube]
+store = "data/greece.zarr"
+bbox = [19.0, 34.0, 30.0, 42.0]
+channels = "all"
+start = "2026-12-01T00:00:00Z"
+
+[watch]
+backfill_hours = 3

@@ -1,0 +1,29 @@
+# Europe cube on the compose stack's MinIO, fed by the EUMETSAT Data Store.
+# Used by:  docker compose up -d   (service "watcher")
+# Locally:  fcicube watch -c examples/europe.toml   (with S3_ENDPOINT / MinIO env vars set)
+
+[cube]
+store = "s3://fci/europe.zarr"
+bbox = [-12.0, 34.0, 32.0, 60.0]            # W, S, E, N degrees
+channels = ["vis_06", "vis_08", "nir_16", "ir_38", "wv_63", "ir_105", "ir_123"]
+start = "2026-12-01T00:00:00Z"              # slot 0; slots are every cycle_minutes from here
+cycle_minutes = 10
+chunk = 256                                 # spatial chunk (read unit)
+shard = 2048                                # spatial shard (object on storage)
+
+[source]
+type = "datastore"
+collection = "EO:EUM:DAT:0662"              # FCI L1c FDHSI, normal resolution
+# credentials: EUMETSAT_CONSUMER_KEY / EUMETSAT_CONSUMER_SECRET environment variables
+
+[watch]
+interval_minutes = 10
+latency_minutes = 20                        # a slot is expected this long after its start
+backfill_hours = 6                          # gaps older than this are left to `fcicube ingest`
+max_per_run = 12
+workers = 8                                 # parallel chunk downloads
+
+[storage_options]                           # fsspec / s3fs options
+endpoint_url = "${S3_ENDPOINT}"
+key = "${MINIO_ROOT_USER}"
+secret = "${MINIO_ROOT_PASSWORD}"

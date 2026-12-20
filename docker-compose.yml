@@ -1,0 +1,74 @@
+# Local stack: MinIO (S3-compatible object storage) + an fcicube watcher keeping a Europe cube
+# up to date from the EUMETSAT Data Store.
+#
+#   cp .env.example .env        # fill in the EUMETSAT keys (and a MinIO password)
+#   docker compose up -d        # minio + bucket + watcher
+#   docker compose logs -f watcher
+#   docker compose run --rm cli info -c /config/europe.toml
+#
+# No EUMETSAT account yet? The demo profile ingests synthetic FCI files into the same MinIO:
+#   docker compose --profile demo up demo
+#
+# MinIO console: http://localhost:9001 (MINIO_ROOT_USER / MINIO_ROOT_PASSWORD)
+
+x-fcicube: &fcicube
+  build: .
+  image: fcicube:latest
+  env_file: .env
+  environment:
+    S3_ENDPOINT: http://minio:9000
+  volumes:
+    - ./examples:/config:ro
+    - cache:/cache
+  depends_on:
+    bucket:
+      condition: service_completed_successfully
+
+services:
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    env_file: .env
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  bucket:                      # one-shot: create the bucket
+    image: minio/mc:latest
+    env_file: .env
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" && mc mb --ignore-existing local/fci
+
+  watcher:                     # the scheduled ingest: one pass every 10 minutes, forever
+    <<: *fcicube
+    command: ["watch", "-c", "/config/europe.toml"]
+    restart: unless-stopped
+    stop_grace_period: 2m      # SIGTERM finishes the current pass
+
+  cli:                         # ad-hoc commands: docker compose run --rm cli info -c /config/europe.toml
+    <<: *fcicube
+    profiles: [tools]
+
+  demo:                        # no account needed: synthetic products -> s3://fci/demo.zarr
+    <<: *fcicube
+    profiles: [demo]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        fcicube demo-data /cache/demo --slots 12 --start 2026-06-20T09:00Z &&
+        fcicube ingest -c /config/demo.toml --start 2026-06-20T09:00Z --end 2026-06-20T11:00Z --parallel 2 &&
+        fcicube validate -c /config/demo.toml --deep &&
+        fcicube info -c /config/demo.toml
+
+volumes:
+  minio:
+  cache:

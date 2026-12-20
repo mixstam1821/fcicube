@@ -1,0 +1,3 @@
+# crontab line for a plain server (no Docker): one pass every 10 minutes, logs appended.
+#   crontab -e   and paste (adjust paths; the keys can also live in ~/.profile or an env file)
+*/10 * * * *  EUMETSAT_CONSUMER_KEY=xxx EUMETSAT_CONSUMER_SECRET=yyy /opt/fcicube/venv/bin/fcicube watch -c /opt/fcicube/cube.toml --once >> /var/log/fcicube.log 2>&1
