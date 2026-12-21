@@ -1,4 +1,6 @@
-# fcicube
+<p align="center">
+  <img src="fcicube.png" >
+</p>
 
 **MTG FCI Level-1c satellite data → analysis-ready, cloud-optimized Zarr v3 datacubes.**
 
