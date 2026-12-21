@@ -1,0 +1,4 @@
+tests/data/** binary linguist-generated=true
+tools/** linguist-detectable=false
+assets/** linguist-detectable=false
+notebooks/** linguist-detectable=false
